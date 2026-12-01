@@ -55,5 +55,20 @@
       "Tomato__Tomato_mosaic_virus": 0.9697,
       "Tomato_healthy": 0.9929
     }
+  },
+  "crop": {
+    "model_file": "crop_model.keras",
+    "class_names": [
+      "bell_pepper",
+      "potato",
+      "tomato"
+    ],
+    "test_accuracy": 0.9851,
+    "test_loss": 0.0429,
+    "per_class_test_accuracy": {
+      "Pepper_Bell": 0.9919,
+      "Potato": 0.9857,
+      "Tomato": 0.984
+    }
   }
 }

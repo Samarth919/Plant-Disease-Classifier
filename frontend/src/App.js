@@ -47,8 +47,17 @@ function App() {
     setError(null);
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
+    predict(selectedPlant);
+  };
+
+  const switchAndPredict = (plantId) => {
+    setSelectedPlant(plantId);
+    predict(plantId);
+  };
+
+  const predict = async (plantId) => {
     if (!selectedFile) {
       setError("Please select an image file first.");
       return;
@@ -56,7 +65,7 @@ function App() {
 
     const formData = new FormData();
     formData.append("file", selectedFile);
-    formData.append("plant", selectedPlant);
+    formData.append("plant", plantId);
 
     setIsLoading(true);
     setError(null);
@@ -145,7 +154,22 @@ function App() {
           </button>
         </form>
 
-        {result && (
+        {result?.mismatch && (
+          <div className="mt-6 p-5 rounded-xl shadow-inner text-center bg-orange-100 text-orange-900">
+            <p className="font-semibold">
+              This looks like a {result.detected_label} leaf, not {result.plant}.
+            </p>
+            <button
+              type="button"
+              onClick={() => switchAndPredict(result.detected_plant)}
+              className="mt-3 py-2 px-4 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition duration-200"
+            >
+              Switch to {result.detected_label} and predict
+            </button>
+          </div>
+        )}
+
+        {result && !result.mismatch && (
           <div
             className={`mt-6 p-5 rounded-xl shadow-inner text-center ${
               isHealthy ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"

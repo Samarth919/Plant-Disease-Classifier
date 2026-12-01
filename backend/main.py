@@ -31,8 +31,12 @@ PLANT_LABELS = {
     "tomato": "Tomato",
 }
 
+CROP_KEY = "crop"  # crop detector: says which plant a leaf is, classes are plant keys
+
 LOADED_MODELS = {}
 PLANT_CLASSES = {}
+CROP_MODEL = None
+CROP_CLASSES = []
 
 
 def format_class_name(raw_name: str) -> str:
@@ -56,10 +60,14 @@ def load_all_models() -> None:
     with open(METADATA_PATH, "r", encoding="utf-8") as f:
         metadata = json.load(f)
 
-    for plant_key, info in metadata.items():
-        model_path = os.path.join(MODELS_DIR, info["model_file"])
-        LOADED_MODELS[plant_key] = tf.keras.models.load_model(model_path)
-        PLANT_CLASSES[plant_key] = info["class_names"]
+    global CROP_MODEL, CROP_CLASSES
+    for key, info in metadata.items():
+        model = tf.keras.models.load_model(os.path.join(MODELS_DIR, info["model_file"]))
+        if key == CROP_KEY:
+            CROP_MODEL, CROP_CLASSES = model, info["class_names"]
+        else:
+            LOADED_MODELS[key] = model
+            PLANT_CLASSES[key] = info["class_names"]
 
 
 load_all_models()
@@ -109,6 +117,20 @@ async def predict(
         image_data = await file.read()
         image = read_file_as_image(image_data)
         image_batch = np.expand_dims(image, 0)
+
+        # A disease model always picks one of its own classes, even for another crop's
+        # leaf, so check the crop first and tell the user if they picked the wrong one.
+        if CROP_MODEL is not None:
+            crop_pred = CROP_MODEL.predict(image_batch, verbose=0)[0]
+            detected = CROP_CLASSES[int(np.argmax(crop_pred))]
+            if detected != plant_key:
+                return {
+                    "mismatch": True,
+                    "plant": PLANT_LABELS.get(plant_key, plant_key),
+                    "detected_plant": detected,
+                    "detected_label": PLANT_LABELS.get(detected, detected),
+                    "confidence": float(np.max(crop_pred)),
+                }
 
         prediction = LOADED_MODELS[plant_key].predict(image_batch, verbose=0)
         class_names = PLANT_CLASSES[plant_key]
